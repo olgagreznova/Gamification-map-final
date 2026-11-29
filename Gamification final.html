@@ -1,0 +1,1416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gamification in Foreign Language Teaching – Interactive Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#F6F5F1; --ink:#1D2230; --muted:#5E6577; --line:#E4E1D8; --card:#fff;
+    --panel-w:370px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+  button{font:inherit;color:inherit}
+  .app{display:flex;flex-direction:column;height:100vh;min-height:540px}
+
+  /* Header */
+  header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;padding:18px 22px 14px;background:var(--bg)}
+  .title h1{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:clamp(20px,2.4vw,27px);letter-spacing:-.01em;margin:0 0 4px;line-height:1.15}
+  .title p{margin:0;color:var(--muted);font-size:14px}
+  .progress{min-width:190px}
+  .progress .ptext{font-size:12.5px;color:var(--muted);display:flex;justify-content:space-between;gap:10px;margin-bottom:6px}
+  .progress .ptext b{color:var(--ink)}
+  .bar{height:6px;border-radius:99px;background:#E7E4DB;overflow:hidden}
+  .bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#2563EB,#7C3AED,#BE185D);transition:width .5s ease}
+  .linkbtn{background:none;border:0;padding:0;color:var(--muted);text-decoration:underline;text-underline-offset:2px;cursor:pointer;font-size:12px}
+  .linkbtn:hover{color:var(--ink)}
+
+  /* Toolbar */
+  .toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 22px 12px}
+  .seg{display:inline-flex;background:#ECEAE3;border-radius:10px;padding:3px}
+  .seg button{border:0;background:none;padding:6px 14px;border-radius:8px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer}
+  .seg button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .tbtn{border:1px solid var(--line);background:#fff;border-radius:9px;padding:6px 12px;font-size:13px;font-weight:500;cursor:pointer}
+  .tbtn:hover{border-color:#cfcbbf}
+  .spacer{flex:1}
+
+  /* Workspace */
+  .workspace{position:relative;flex:1;min-height:0;display:flex;border-top:1px solid var(--line)}
+  .stage{position:relative;flex:1;overflow:hidden;cursor:grab;touch-action:none;
+    background-color:#FAF9F6;background-image:radial-gradient(#DCD8CD 1px,transparent 1.2px);background-size:22px 22px}
+  .stage.dragging{cursor:grabbing}
+  .world{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+  .world.anim{transition:transform .5s cubic-bezier(.2,.75,.2,1)}
+  svg.links{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none}
+  svg.links path{fill:none;stroke-linecap:round}
+
+  /* Nodes */
+  .node{position:absolute;left:0;top:0;border:0;cursor:pointer;text-align:left;width:max-content;transition:box-shadow .2s,background-color .2s}
+  .node-root{background:var(--ink);color:#fff;border-radius:18px;padding:15px 24px;text-align:center;box-shadow:0 10px 30px rgba(29,34,48,.25)}
+  .node-root .r-title{display:block;font-family:Fraunces,Georgia,serif;font-size:21px;font-weight:600;letter-spacing:-.01em}
+  .node-root .r-sub{display:block;font-size:11.5px;opacity:.75;margin-top:3px;letter-spacing:.02em}
+  .node-branch{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:13px;padding:10px 16px 10px 10px;font-weight:600;font-size:15px;white-space:nowrap;box-shadow:0 1px 2px rgba(0,0,0,.05),0 6px 16px rgba(29,34,48,.06)}
+  .node-branch.side-l{padding:10px 10px 10px 16px;flex-direction:row-reverse}
+  .node-branch:hover{box-shadow:0 1px 2px rgba(0,0,0,.05),0 10px 24px rgba(29,34,48,.12)}
+  .num{background:var(--c);color:#fff;border-radius:8px;font-size:11.5px;font-weight:700;padding:4px 7px;font-variant-numeric:tabular-nums;letter-spacing:.03em}
+  .node-leaf{max-width:228px;background:color-mix(in srgb,var(--c) 7%,#fff);border:1px solid color-mix(in srgb,var(--c) 26%,transparent);border-radius:10px;padding:7px 12px;font-size:13.5px;line-height:1.32;font-weight:500}
+  .node-leaf.d3{background:#fff;font-weight:400;font-size:13px}
+  .node-leaf:hover{background:color-mix(in srgb,var(--c) 14%,#fff)}
+  .node.has-kids.side-r{padding-right:20px}
+  .node.has-kids.side-l{padding-left:20px}
+  .node-branch.has-kids.side-r{padding-right:22px}
+  .node-branch.has-kids.side-l{padding-left:22px}
+  .tog{position:absolute;top:50%;width:20px;height:20px;margin-top:-10px;border-radius:50%;background:#fff;border:1.5px solid var(--c);color:var(--c);font-size:14px;font-weight:700;line-height:17px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .side-r .tog{right:-10px}
+  .side-l .tog{left:-10px}
+  .tog:hover{background:var(--c);color:#fff}
+  .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--c);margin-left:7px;vertical-align:middle;transform:scale(0);transition:transform .3s}
+  .node-branch .dot{margin:0}
+  .node-leaf .dot{position:absolute;top:-4px;right:-4px;margin:0;width:8px;height:8px;border:2px solid #fff;box-sizing:content-box}
+  .node-leaf.has-kids.side-r .dot{right:auto;left:-4px}
+  .explored .dot{transform:scale(1)}
+  .node.selected{box-shadow:0 0 0 3px color-mix(in srgb,var(--c,#1D2230) 40%,transparent),0 8px 22px rgba(29,34,48,.14)}
+  .node-root.selected{box-shadow:0 0 0 4px rgba(29,34,48,.25),0 10px 30px rgba(29,34,48,.25)}
+  .node:focus-visible{outline:3px solid #1D2230;outline-offset:3px}
+
+  /* Stage overlays */
+  .hint{position:absolute;left:14px;top:12px;display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:99px;padding:6px 8px 6px 14px;font-size:12.5px;color:var(--muted);box-shadow:0 2px 8px rgba(0,0,0,.05);cursor:default;max-width:calc(100% - 28px)}
+  .hint button{border:0;background:#EFEDE6;border-radius:50%;width:22px;height:22px;cursor:pointer;color:var(--muted);flex:none;line-height:1}
+  .zoom{position:absolute;left:14px;bottom:14px;display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.06);cursor:default}
+  .zoom button{width:38px;height:36px;border:0;background:#fff;cursor:pointer;font-size:18px;font-weight:500;display:grid;place-items:center;color:var(--ink)}
+  .zoom button+button{border-top:1px solid var(--line)}
+  .zoom button:hover{background:#F4F2EC}
+
+  /* Outline view */
+  .outline{display:none;flex:1;overflow:auto;padding:22px;background:#FAF9F6}
+  .app.v-outline .outline{display:block}
+  .app.v-outline .stage{display:none}
+  .o-wrap{max-width:780px;margin:0 auto;transition:margin .3s}
+  .o-root{display:block;width:100%;text-align:left;background:var(--ink);color:#fff;border:0;border-radius:14px;padding:16px 18px;margin-bottom:14px;cursor:pointer}
+  .o-root b{font-family:Fraunces,Georgia,serif;font-size:19px;font-weight:600}
+  .o-root span{display:block;font-size:12.5px;opacity:.75;margin-top:2px}
+  details.o-item{margin:0}
+  .o-branch{background:#fff;border:1px solid var(--line);border-left:4px solid var(--c);border-radius:12px;margin-bottom:10px;padding:2px 0}
+  summary{list-style:none;cursor:pointer}
+  summary::-webkit-details-marker{display:none}
+  .o-row{display:flex;align-items:center;gap:10px;padding:9px 14px;border-radius:8px;width:100%;border:0;background:none;text-align:left;cursor:pointer;font-size:14px}
+  .o-row:hover{background:#F6F4EE}
+  .o-row.active{background:color-mix(in srgb,var(--c) 10%,#fff)}
+  .o-branch>summary .o-row{font-weight:600;font-size:15px}
+  .o-row .plus{margin-left:auto;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--c);color:var(--c);display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+  details[open]>summary .plus::before{content:"−"}
+  details:not([open])>summary .plus::before{content:"+"}
+  .o-children{padding:0 8px 8px 24px}
+  .o-children .o-children{padding-left:20px;border-left:1px dashed color-mix(in srgb,var(--c) 35%,transparent);margin-left:14px}
+
+  /* Panel */
+  .panel{position:absolute;top:14px;right:14px;bottom:14px;width:var(--panel-w);background:#fff;border-radius:18px;border:1px solid var(--line);box-shadow:0 20px 50px rgba(29,34,48,.16);display:flex;flex-direction:column;transform:translateX(calc(100% + 30px));transition:transform .4s cubic-bezier(.2,.75,.2,1);z-index:5}
+  .panel.open{transform:none}
+  .p-top{height:6px;border-radius:18px 18px 0 0;background:var(--c)}
+  .p-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px 0}
+  .chip{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--c);background:color-mix(in srgb,var(--c) 10%,#fff);padding:4px 9px;border-radius:99px}
+  .xbtn{border:0;background:#F1EFE9;width:30px;height:30px;border-radius:50%;cursor:pointer;font-size:18px;line-height:1;color:var(--muted)}
+  .xbtn:hover{background:#E6E3DA;color:var(--ink)}
+  .p-scroll{overflow:auto;padding:10px 20px 18px;flex:1}
+  .p-crumb{font-size:12px;color:var(--muted);margin:4px 0 2px}
+  .p-title{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:23px;line-height:1.2;margin:2px 0 4px;letter-spacing:-.01em}
+  .p-sub{color:var(--muted);font-size:13.5px;margin:0 0 6px}
+  .sec{margin-top:16px}
+  .sec h3{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--c);margin:0 0 6px;font-weight:700}
+  .sec p{margin:0;font-size:14.5px;line-height:1.58}
+  .box{background:color-mix(in srgb,var(--c) 7%,#fff);border-left:3px solid var(--c);border-radius:4px 10px 10px 4px;padding:11px 14px}
+  .reflect{border:1.5px dashed color-mix(in srgb,var(--c) 45%,transparent);border-radius:10px;padding:11px 14px}
+  .reflect p{font-style:italic}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chips button{border:1px solid color-mix(in srgb,var(--c) 30%,transparent);background:#fff;border-radius:99px;padding:5px 11px;font-size:12.5px;cursor:pointer}
+  .chips button:hover{background:color-mix(in srgb,var(--c) 10%,#fff)}
+  .chips button.seen::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--c);margin-left:6px;vertical-align:middle}
+  .srcs{margin:0;padding-left:16px;font-size:12.8px;color:var(--muted);line-height:1.5}
+  .p-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;border-top:1px solid var(--line)}
+  .p-foot span{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .navbtn{border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 14px;font-size:13px;font-weight:600;cursor:pointer}
+  .navbtn:hover{border-color:var(--c);color:var(--c)}
+  .navbtn:disabled{opacity:.4;cursor:default;color:inherit;border-color:var(--line)}
+  @media (min-width:760px){ .app.panel-open.v-outline .o-wrap{margin-right:calc(var(--panel-w) + 20px)} }
+
+  /* Modal */
+  .modal{position:fixed;inset:0;background:rgba(29,34,48,.35);display:none;align-items:center;justify-content:center;padding:20px;z-index:20}
+  .modal.open{display:flex}
+  .modal-card{background:#fff;border-radius:18px;max-width:640px;width:100%;max-height:85vh;overflow:auto;padding:22px 24px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+  .modal-card h2{font-family:Fraunces,Georgia,serif;font-weight:600;margin:0;font-size:22px}
+  .modal-card ol{padding-left:20px;line-height:1.55;font-size:14px}
+  .modal-card li{margin-bottom:8px}
+  .modal-card .mh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+  .modal-card .note{font-size:13px;color:var(--muted)}
+
+  @media (max-width:759px){
+    header{padding:14px 14px 10px}
+    .toolbar{padding:0 14px 10px}
+    .panel{top:auto;left:0;right:0;bottom:0;width:auto;height:74%;border-radius:18px 18px 0 0;transform:translateY(105%)}
+    .panel.open{transform:none}
+    .outline{padding:14px}
+    .hint{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header>
+    <div class="title">
+      <h1>Gamification in Foreign Language Teaching</h1>
+      <p>An interactive map of concepts, pedagogical foundations, classroom applications, benefits, risks, research and implementation</p>
+    </div>
+    <div class="progress" aria-live="polite">
+      <div class="ptext"><span><b id="pCount">0</b> of <span id="pTotal">0</span> topics explored</span><button class="linkbtn" id="resetBtn" type="button">Reset</button></div>
+      <div class="bar"><i id="pBar"></i></div>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <div class="seg" role="group" aria-label="View">
+      <button type="button" id="vMap" aria-pressed="true">Map</button>
+      <button type="button" id="vOutline" aria-pressed="false">Outline</button>
+    </div>
+    <button class="tbtn" type="button" id="expandAll">Expand all</button>
+    <button class="tbtn" type="button" id="collapseAll">Collapse all</button>
+    <span class="spacer"></span>
+    <button class="tbtn" type="button" id="refsBtn">References</button>
+  </div>
+
+  <div class="workspace">
+    <div class="stage" id="stage" aria-label="Mind map">
+      <div class="world" id="world"><svg class="links" id="links" aria-hidden="true"></svg></div>
+      <div class="hint" id="hint"><span>Click a topic to explore it · Drag to move · Ctrl + scroll to zoom</span><button type="button" aria-label="Hide tip" id="hintX">×</button></div>
+      <div class="zoom">
+        <button type="button" id="zIn" aria-label="Zoom in">+</button>
+        <button type="button" id="zOut" aria-label="Zoom out">−</button>
+        <button type="button" id="zFit" aria-label="Fit map to screen" title="Fit to screen">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M1.5 5V1.5H5M11 1.5h3.5V5M14.5 11v3.5H11M5 14.5H1.5V11"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="outline" id="outline"><div class="o-wrap" id="oWrap"></div></div>
+
+    <aside class="panel" id="panel" aria-hidden="true" aria-label="Topic details">
+      <div class="p-top"></div>
+      <div class="p-head"><span class="chip" id="pChip"></span><button type="button" class="xbtn" id="pClose" aria-label="Close">×</button></div>
+      <div class="p-scroll" id="pScroll">
+        <div class="p-crumb" id="pCrumb"></div>
+        <h2 class="p-title" id="pTitle"></h2>
+        <p class="p-sub" id="pSub"></p>
+        <div id="pBody"></div>
+      </div>
+      <div class="p-foot">
+        <button type="button" class="navbtn" id="pPrev">Previous</button>
+        <span id="pPos"></span>
+        <button type="button" class="navbtn" id="pNext">Next</button>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<div class="modal" id="refsModal" role="dialog" aria-modal="true" aria-labelledby="refsTitle">
+  <div class="modal-card">
+    <div class="mh"><h2 id="refsTitle">References</h2><button type="button" class="xbtn" id="refsClose" aria-label="Close">×</button></div>
+    <p class="note">Key sources behind the concepts on this map.</p>
+    <ol id="refsList"></ol>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+const REFS = {
+  "deterding11": {
+    "s": "Deterding et al. (2011), ‘From Game Design Elements to Gamefulness: Defining Gamification’",
+    "f": "Deterding, S., Dixon, D., Khaled, R., & Nacke, L. (2011). From game design elements to gamefulness: Defining gamification. In <i>Proceedings of the 15th International Academic MindTrek Conference</i> (pp. 9–15). ACM. https://doi.org/10.1145/2181037.2181040"
+  },
+  "kapp12": {
+    "s": "Kapp (2012), <i>The Gamification of Learning and Instruction</i>",
+    "f": "Kapp, K. M. (2012). <i>The gamification of learning and instruction: Game-based methods and strategies for training and education</i>. Pfeiffer."
+  },
+  "sdT": {
+    "s": "Ryan & Deci (2000), ‘Self-Determination Theory and the Facilitation of Intrinsic Motivation, Social Development, and Well-Being’",
+    "f": "Ryan, R. M., & Deci, E. L. (2000). Self-determination theory and the facilitation of intrinsic motivation, social development, and well-being. <i>American Psychologist, 55</i>(1), 68–78. https://doi.org/10.1037/0003-066X.55.1.68"
+  },
+  "flow": {
+    "s": "Csikszentmihalyi (1990), <i>Flow: The Psychology of Optimal Experience</i>",
+    "f": "Csikszentmihalyi, M. (1990). <i>Flow: The psychology of optimal experience</i>. Harper & Row."
+  },
+  "krath21": {
+    "s": "Krath, Schürmann & von Korflesch (2021), ‘Revealing the Theoretical Basis of Gamification’",
+    "f": "Krath, J., Schürmann, L., & von Korflesch, H. F. O. (2021). Revealing the theoretical basis of gamification: A systematic review and analysis of theory in research on gamification, serious games and game-based learning. <i>Computers in Human Behavior, 125</i>, 106963. https://doi.org/10.1016/j.chb.2021.106963"
+  },
+  "zhang23": {
+    "s": "Zhang & Hasim (2023), ‘Gamification in EFL/ESL Instruction: A Systematic Review of Empirical Research’",
+    "f": "Zhang, S., & Hasim, Z. (2023). Gamification in EFL/ESL instruction: A systematic review of empirical research. <i>Frontiers in Psychology, 13</i>, 1030790. https://doi.org/10.3389/fpsyg.2022.1030790"
+  },
+  "luo23": {
+    "s": "Luo (2023), ‘The Effectiveness of Gamified Tools for Foreign Language Learning (FLL): A Systematic Review’",
+    "f": "Luo, Z. (2023). The effectiveness of gamified tools for foreign language learning (FLL): A systematic review. <i>Behavioral Sciences, 13</i>(4), 331. https://doi.org/10.3390/bs13040331"
+  },
+  "chan24": {
+    "s": "Chan & Lo (2024), ‘Enhancing EFL/ESL Instruction Through Gamification: A Comprehensive Review of Empirical Evidence’",
+    "f": "Chan, S. C., & Lo, N. L. (2024). Enhancing EFL/ESL instruction through gamification: A comprehensive review of empirical evidence. <i>Frontiers in Education, 9</i>, 1395155. https://doi.org/10.3389/feduc.2024.1395155"
+  },
+  "dindar21": {
+    "s": "Dindar, Ren & Järvenoja (2021), ‘An Experimental Study on the Effects of Gamified Cooperation and Competition on English Vocabulary Learning’",
+    "f": "Dindar, M., Ren, L., & Järvenoja, H. (2021). An experimental study on the effects of gamified cooperation and competition on English vocabulary learning. <i>British Journal of Educational Technology, 52</i>(1), 142–159. https://doi.org/10.1111/bjet.12977"
+  },
+  "pham25": {
+    "s": "Pham, Thai & Nguyen (2025), ‘Gamified Learning in Grammar Lessons: EFL Students’ Perceptions of Kahoot! and Quizizz’",
+    "f": "Pham, A. T., Thai, C. T. H., & Nguyen, T. V. (2025). Gamified learning in grammar lessons: EFL students’ perceptions of Kahoot! and Quizizz. <i>Acta Psychologica, 259</i>, 105436. https://doi.org/10.1016/j.actpsy.2025.105436"
+  },
+  "ulker26": {
+    "s": "Ülker & Yangın Ekşi (2026), ‘Gamification in English Language Teaching and Learning: A Systematic Review of Studies’",
+    "f": "Ülker, D., & Yangın Ekşi, G. (2026). Gamification in English language teaching and learning: A systematic review of studies. <i>Journal of Language Teaching and Learning, 16</i>(2), 67–79. https://doi.org/10.66887/jltl.v16i3.1073"
+  },
+  "zichermann11": {
+    "s": "Zichermann & Cunningham (2011), <i>Gamification by Design</i>",
+    "f": "Zichermann, G., & Cunningham, C. (2011). <i>Gamification by design: Implementing game mechanics in web and mobile apps</i>. O’Reilly Media."
+  },
+  "werbach12": {
+    "s": "Werbach & Hunter (2012), <i>For the Win: How Game Thinking Can Revolutionize Your Business</i>",
+    "f": "Werbach, K., & Hunter, D. (2012). <i>For the win: How game thinking can revolutionize your business</i>. Wharton Digital Press."
+  }
+};
+
+/* ---------- Content ---------- */
+const COLORS = ["#2563EB","#0E7490","#B45309","#BE185D","#15803D","#B91C1C","#7C3AED"];
+
+const DATA = {
+  "l": "Gamification in Foreign Language Teaching",
+  "d": "Gamification in foreign language teaching is the intentional use of selected game-design elements and gameful experiences in language-learning activities that are not themselves full games. These elements – such as meaningful goals, challenges, feedback, progress, narrative, choice, collaboration, points or badges – are used to support purposeful language practice. Gamification is not simply adding points to worksheets: the mechanics must serve a language objective and help learners use, notice, retrieve, practise or reflect on language.",
+  "c": "Example: an A2 class becomes a “Travel Mission”. Teams complete information-gap tasks to plan a trip, ask for clarification, compare options and present an itinerary. Progress is earned for accurate and effective communication, helpful teamwork and revision – not merely for answering fastest.",
+  "q": "Does each game element make learners practise the target language more purposefully, receive useful feedback or make progress towards a clear learning outcome?",
+  "s": [
+    "deterding11",
+    "kapp12",
+    "zhang23",
+    "chan24"
+  ],
+  "k": [
+    {
+      "l": "1. Definition, scope & key distinctions",
+      "d": "Establish what gamification means and distinguish it from neighbouring approaches. This prevents teachers from treating every quiz, game or educational app as gamification.",
+      "c": "A lesson can be gamified through quests, levels and progress markers while its core activity remains a discussion, reading task or writing assignment.",
+      "s": [
+        "deterding11",
+        "kapp12",
+        "chan24"
+      ],
+      "k": [
+        {
+          "l": "Gamification",
+          "d": "The use of game-design elements in non-game contexts. The learning task remains a real educational task, but its structure and experience borrow selected features from games.",
+          "c": "Learners complete a sequence of speaking missions and unlock a new stage after demonstrating the target interaction strategies.",
+          "s": [
+            "deterding11",
+            "kapp12"
+          ]
+        },
+        {
+          "l": "Game-Based Learning (GBL)",
+          "d": "Learning through playing a game. The game itself is the main learning environment or vehicle; learners acquire or practise knowledge through its rules, actions and feedback.",
+          "c": "Learners play a vocabulary adventure game in which they must understand clues and use words to progress.",
+          "s": [
+            "kapp12",
+            "chan24"
+          ]
+        },
+        {
+          "l": "Serious games",
+          "d": "Games designed primarily for a purpose beyond entertainment, such as education, training, health or simulation. A serious game is a complete game, not simply a gamified non-game task.",
+          "c": "Learners use a purpose-built language simulation in which they act as hotel staff and guests to resolve a service problem.",
+          "s": [
+            "kapp12"
+          ]
+        },
+        {
+          "l": "Simulation and role-play",
+          "d": "Learners adopt roles and respond to a situation. These can be gamified with missions, constraints, feedback or scoring, but role-play alone is not necessarily gamification.",
+          "c": "A role-play becomes a mission when teams must solve a client problem, meet language criteria and reflect on communication choices.",
+          "s": [
+            "chan24"
+          ]
+        },
+        {
+          "l": "Digital and non-digital gamification",
+          "d": "Gamification does not require an app. Digital platforms can automate points, feedback and progress, while cards, classroom boards, tokens, envelopes and team missions can create gameful structures offline.",
+          "c": "Use a classroom progress map and paper mission cards if learners have limited devices or connectivity.",
+          "s": [
+            "zhang23",
+            "chan24"
+          ]
+        }
+      ]
+    },
+    {
+      "l": "2. Theoretical & pedagogical foundations",
+      "d": "Gamification is most defensible when the selected mechanics are linked to theories of motivation, engagement and learning. A game element does not automatically produce intrinsic motivation or language acquisition.",
+      "c": "A badge can signal progress, but a learner develops language only through meaningful encounters with input, retrieval, interaction, output, feedback and revision.",
+      "s": [
+        "sdT",
+        "flow",
+        "krath21",
+        "kapp12"
+      ],
+      "k": [
+        {
+          "l": "Self-Determination Theory (SDT)",
+          "d": "Motivation is supported when three psychological needs are addressed: autonomy (meaningful choice), competence (feeling capable and seeing progress) and relatedness (connection with others).",
+          "c": "Offer a choice of mission topics, attainable challenge levels and team goals. Avoid using public rankings as the only measure of competence.",
+          "s": [
+            "sdT",
+            "krath21"
+          ]
+        },
+        {
+          "l": "Flow theory",
+          "d": "Flow is a state of deep involvement that is more likely when challenge and skill are reasonably balanced, goals are clear and feedback is timely. Tasks that are too easy become boring; tasks that are too difficult create frustration.",
+          "c": "Offer an optional hint or scaffold and progressively harder speaking missions so learners can work within an achievable challenge range.",
+          "s": [
+            "flow",
+            "krath21"
+          ]
+        },
+        {
+          "l": "Goal-setting and feedback",
+          "d": "Specific, understandable goals help learners direct effort. Timely feedback shows what has been achieved and what to do next; feedback should describe performance rather than merely award points.",
+          "c": "Instead of “+10 points”, show: “You used three accurate follow-up questions; next, practise asking for clarification.”",
+          "s": [
+            "krath21",
+            "kapp12"
+          ]
+        },
+        {
+          "l": "Retrieval practice and spaced learning",
+          "d": "Repeatedly retrieving vocabulary or grammatical forms strengthens learning more effectively than simply rereading them. Gamified review can make spaced encounters purposeful, provided learners revisit content over time.",
+          "c": "A weekly vocabulary quest recycles target words in matching, sentence completion, short dialogue and delayed recall tasks.",
+          "s": [
+            "luo23",
+            "zhang23"
+          ]
+        },
+        {
+          "l": "Constructivist and experiential learning",
+          "d": "Learners build understanding through active problem-solving, experimentation, reflection and social interaction. Game scenarios can provide a context in which language is used to achieve a meaningful outcome.",
+          "c": "Teams solve a mystery by reading clues, negotiating interpretations and explaining why their solution fits the evidence.",
+          "s": [
+            "krath21",
+            "kapp12"
+          ]
+        },
+        {
+          "l": "Social interdependence and collaborative learning",
+          "d": "Shared goals and positive interdependence can encourage peer support and relatedness. Competition and cooperation may produce different social experiences even when achievement is similar.",
+          "c": "Award a team badge only when every member contributes a question, explanation or piece of evidence.",
+          "s": [
+            "dindar21",
+            "chan24"
+          ]
+        }
+      ]
+    },
+    {
+      "l": "3. Language-teaching applications",
+      "d": "Gamification can support individual language areas and integrated communicative tasks. The target language must remain central: learners should read, listen, speak, write, interact and reflect to complete the challenge.",
+      "c": "A “newsroom challenge” may combine listening to a report, checking details in a text, discussing credibility and writing a short news summary.",
+      "s": [
+        "zhang23",
+        "luo23",
+        "chan24",
+        "ulker26"
+      ],
+      "k": [
+        {
+          "l": "Vocabulary acquisition and retention",
+          "d": "Use quests, spaced review, word-collection challenges, semantic sorting, retrieval rounds and contextualised use. Include meaning, form, collocation, pronunciation and productive use rather than relying only on recognition quizzes.",
+          "c": "Learners collect target words by solving clues, then use at least five of them in a short dialogue or story.",
+          "s": [
+            "luo23",
+            "zhang23",
+            "dindar21"
+          ]
+        },
+        {
+          "l": "Grammar awareness and accuracy",
+          "d": "Gamified grammar practice can support noticing, controlled practice, error correction and review. A correct answer should be followed by an explanation or an opportunity to use the form in context.",
+          "c": "After a Quizizz-style review of past tenses, pairs reconstruct a story and explain why each tense is appropriate.",
+          "s": [
+            "pham25",
+            "zhang23"
+          ]
+        },
+        {
+          "l": "Speaking and pronunciation",
+          "d": "Use role-play missions, information gaps, timed but low-pressure speaking rounds, pronunciation stations and collaborative problem-solving. Reward intelligibility, interaction strategies and development, not accent imitation.",
+          "c": "Learners complete a “lost tourist” mission by giving directions, checking understanding and responding to follow-up questions.",
+          "s": [
+            "chan24",
+            "zhang23"
+          ]
+        },
+        {
+          "l": "Listening comprehension",
+          "d": "Use audio clues, prediction missions, detail hunts, sequencing and collaborative reconstruction. Allow replay and reflection; speed should not become the only challenge.",
+          "c": "Teams listen to three short announcements and identify the location, time and action required, citing the audio evidence.",
+          "s": [
+            "chan24",
+            "zhang23"
+          ]
+        },
+        {
+          "l": "Reading comprehension and critical literacy",
+          "d": "Use clue trails, text-based mysteries, evidence collection, source comparison and reading missions. Questions should require inference, interpretation and evidence, not only rapid scanning.",
+          "c": "Learners read several short reviews and justify which one best supports a traveller’s needs.",
+          "s": [
+            "luo23",
+            "zhang23"
+          ]
+        },
+        {
+          "l": "Writing and mediation",
+          "d": "Gamified writing can involve drafting, peer review, revision quests and audience-focused missions. Reward planning, clarity, cohesion and meaningful revision, not only speed or word count.",
+          "c": "Teams create a persuasive event post, exchange it with another team and complete a revision quest based on reader feedback.",
+          "s": [
+            "chan24"
+          ]
+        },
+        {
+          "l": "Integrated skills and intercultural communication",
+          "d": "Narrative missions can combine receptive and productive skills, intercultural interpretation, negotiation and problem-solving. Scenarios should avoid stereotypes and invite multiple perspectives.",
+          "c": "A “conference organiser” mission requires learners to read requests, listen to a voice message, negotiate a schedule and write a confirmation email.",
+          "s": [
+            "chan24",
+            "zhang23"
+          ]
+        },
+        {
+          "l": "Formative assessment and revision",
+          "d": "Low-stakes game rounds can reveal misconceptions and provide immediate feedback. Teachers should use results diagnostically and follow up with explanation, correction and a later independent task.",
+          "c": "A grammar leaderboard is replaced with a class error map: learners identify the three most common errors and practise correcting them.",
+          "s": [
+            "pham25",
+            "chan24"
+          ]
+        }
+      ]
+    },
+    {
+      "l": "4. Game elements, mechanics & dynamics",
+      "d": "Choose elements according to the intended learner experience. Dynamics describe the broader experience or motivation; mechanics organise activity and rules; components are the visible elements learners interact with.",
+      "c": "For a collaborative quest, the dynamic may be shared achievement, the mechanics may be missions and team progress, and the components may be badges, clue cards and a progress bar.",
+      "s": [
+        "chan24",
+        "deterding11",
+        "werbach12"
+      ],
+      "k": [
+        {
+          "l": "Points and scores",
+          "d": "Points can make progress visible and provide feedback, but they should represent meaningful evidence of learning or effort. Avoid awarding points only for speed, attendance or repeated clicking.",
+          "c": "Award points for accurate target-language use, a well-supported explanation and thoughtful revision.",
+          "s": [
+            "chan24",
+            "zhang23"
+          ]
+        },
+        {
+          "l": "Badges and achievements",
+          "d": "Badges recognise a specific accomplishment or demonstrated competence. Criteria should be transparent and linked to language behaviours or learning milestones.",
+          "c": "“Clarification Strategist” badge for asking relevant questions and checking a partner’s understanding during a discussion.",
+          "s": [
+            "chan24",
+            "luo23"
+          ]
+        },
+        {
+          "l": "Levels and progression",
+          "d": "Levels organise a sequence from supported to more independent or complex performance. Progression should reflect increasing challenge, not merely accumulating activity time.",
+          "c": "Level 1: identify polite requests; Level 2: select an appropriate phrase; Level 3: negotiate a solution in a role-play.",
+          "s": [
+            "kapp12",
+            "chan24"
+          ]
+        },
+        {
+          "l": "Leaderboards and competition",
+          "d": "Leaderboards make relative performance visible and may motivate some learners, but can create pressure, public comparison or repeated failure for those ranked lower. Use optional, temporary or team-based rankings where appropriate.",
+          "c": "Display team progress towards a shared class goal instead of a permanent public ranking of individual learners.",
+          "s": [
+            "dindar21",
+            "chan24"
+          ]
+        },
+        {
+          "l": "Cooperation and shared goals",
+          "d": "Team quests, collective points and shared badges create positive interdependence. Design roles so that each learner contributes and individual accountability is maintained.",
+          "c": "Each team member holds a different clue; the team can solve the puzzle only by asking and answering in the target language.",
+          "s": [
+            "dindar21",
+            "chan24"
+          ]
+        },
+        {
+          "l": "Narrative, theme and avatars",
+          "d": "A story or mission can give tasks coherence and context. Avatars can support self-expression, but narrative should not distract from the learning objective or impose unwanted identities.",
+          "c": "A “museum curators” storyline connects several tasks about describing objects, explaining history and answering visitors’ questions.",
+          "s": [
+            "chan24",
+            "kapp12"
+          ]
+        },
+        {
+          "l": "Challenges, quests and missions",
+          "d": "A challenge gives learners a meaningful problem or goal. A well-designed quest has clear instructions, a relevant language demand, an achievable level of difficulty and a visible outcome.",
+          "c": "Learners complete a three-stage mission: gather information, negotiate a decision and present a recommendation.",
+          "s": [
+            "kapp12",
+            "chan24"
+          ]
+        },
+        {
+          "l": "Immediate feedback and hints",
+          "d": "Feedback should be timely, specific and actionable. It can confirm an answer, explain an error, provide a hint or invite another attempt.",
+          "c": "After a learner selects an incorrect preposition, the system explains the relevant relationship and offers a new contextual example.",
+          "s": [
+            "krath21",
+            "pham25"
+          ]
+        },
+        {
+          "l": "Time limits, streaks and rewards",
+          "d": "Timers and streaks can add urgency or encourage regular practice, but may disadvantage slower processors, learners with anxiety or those with inconsistent access. Use flexible timing and avoid punitive loss of progress.",
+          "c": "Offer a timed bonus round as optional extension while keeping the core task untimed.",
+          "s": [
+            "chan24",
+            "zhang23"
+          ]
+        }
+      ]
+    },
+    {
+      "l": "5. Designing and implementing a gamified lesson",
+      "d": "Start with the language-learning need and work backwards. Select only the mechanics that strengthen the task. A coherent gamified lesson includes preparation, meaningful language use, feedback, reflection and evidence of learning beyond the game.",
+      "c": "Example: B1 learners practise making and responding to suggestions. The teacher designs a “Plan the class event” mission with role cards, a shared budget, negotiation language, peer feedback and a final unaided reflection.",
+      "s": [
+        "kapp12",
+        "werbach12",
+        "chan24",
+        "deterding11"
+      ],
+      "k": [
+        {
+          "l": "Step 1. Analyse learners and context",
+          "d": "Consider age, proficiency, interests, prior experience with games, group dynamics, accessibility needs, device access, connectivity and cultural expectations. Avoid assuming that all learners enjoy competition or digital games.",
+          "c": "Offer both individual and team routes and ask learners which types of challenge feel motivating or stressful.",
+          "s": [
+            "chan24",
+            "zhang23"
+          ]
+        },
+        {
+          "l": "Step 2. Define measurable language outcomes",
+          "d": "Specify what learners will be able to understand or do. Outcomes should describe language performance, not simply participation or game completion.",
+          "c": "By the end, learners will be able to make at least three relevant suggestions and respond to a partner’s suggestions using appropriate phrases.",
+          "s": [
+            "kapp12",
+            "werbach12"
+          ]
+        },
+        {
+          "l": "Step 3. Choose a meaningful scenario",
+          "d": "Select a context that gives learners a reason to communicate and a tangible problem to solve. Ensure the scenario is appropriate, inclusive and relevant to the course.",
+          "c": "Teams plan a weekend trip for visitors with different budgets and preferences.",
+          "s": [
+            "chan24"
+          ]
+        },
+        {
+          "l": "Step 4. Select aligned mechanics",
+          "d": "Choose a small number of mechanics that support the outcome: for example, a team goal, staged missions, progress markers and feedback. Do not add points, badges and leaderboards by default.",
+          "c": "Use progress stages for successful negotiation and a badge for asking follow-up questions, not a reward for finishing first.",
+          "s": [
+            "deterding11",
+            "kapp12"
+          ]
+        },
+        {
+          "l": "Step 5. Scaffold language and challenge",
+          "d": "Provide useful vocabulary, sentence frames, examples, hints and differentiated levels. Gradually reduce support as learners become more capable.",
+          "c": "Provide B1 phrase cards for making suggestions; offer an extension challenge requiring polite disagreement and justification.",
+          "s": [
+            "flow",
+            "sdT"
+          ]
+        },
+        {
+          "l": "Step 6. Run the activity and monitor interaction",
+          "d": "Explain rules, model the task and monitor who speaks, what language is used and whether the game is progressing towards the objective. Intervene when competition or mechanics overshadow communication.",
+          "c": "Use an observation checklist for target phrases, turn-taking, clarification and contribution by each team member.",
+          "s": [
+            "chan24"
+          ]
+        },
+        {
+          "l": "Step 7. Give feedback and debrief",
+          "d": "Discuss successful strategies, language errors, alternative answers and what learners found difficult. Debriefing turns game experience into explicit learning.",
+          "c": "After the mission, learners identify one effective phrase, one error they corrected and one strategy to reuse.",
+          "s": [
+            "kapp12",
+            "krath21"
+          ]
+        },
+        {
+          "l": "Step 8. Assess transfer and revise",
+          "d": "Check whether learners can use the target language in a new or unaided task. Review engagement and achievement separately; high enjoyment alone is not proof of learning.",
+          "c": "In the next lesson, learners complete a new pair negotiation without points or prompts. Compare performance with the lesson objective.",
+          "s": [
+            "chan24",
+            "zhang23"
+          ]
+        },
+        {
+          "l": "Accessibility, inclusion and fairness",
+          "d": "Provide alternatives for learners with limited connectivity, disabilities, slower processing speed, language anxiety or low confidence. Make rules transparent and avoid rewards that depend on personal resources.",
+          "c": "Offer a paper-based equivalent, flexible response time, anonymous participation and multiple ways to contribute.",
+          "s": [
+            "chan24",
+            "zhang23"
+          ]
+        }
+      ]
+    },
+    {
+      "l": "6. Benefits, limitations & conditions for success",
+      "d": "Gamification can support engagement and practice, but outcomes depend on design, learner characteristics, context, duration and the quality of the language task. Separate affective outcomes (enjoyment, motivation) from behavioural outcomes (participation) and language outcomes (retention, accuracy, fluency).",
+      "c": "A lively quiz may improve participation during a lesson, but a delayed vocabulary test or independent speaking task is needed to establish whether learning has been retained or transferred.",
+      "s": [
+        "zhang23",
+        "luo23",
+        "chan24",
+        "krath21"
+      ],
+      "k": [
+        {
+          "l": "Potential benefit: motivation and engagement",
+          "d": "Narratives, choice, challenges and feedback may make practice more engaging and encourage participation. Effects are not universal and may diminish when novelty wears off.",
+          "c": "Use a short mission to encourage participation in a topic learners usually find repetitive, then evaluate engagement over several lessons.",
+          "s": [
+            "zhang23",
+            "luo23",
+            "chan24"
+          ]
+        },
+        {
+          "l": "Potential benefit: practice and retention",
+          "d": "Repeated retrieval, spaced review and meaningful use can create more opportunities to encounter and use vocabulary or structures. The benefit comes from the learning activity, not the reward alone.",
+          "c": "Recycle a target word set in several quests over two weeks and include a delayed recall task.",
+          "s": [
+            "luo23",
+            "zhang23"
+          ]
+        },
+        {
+          "l": "Potential benefit: feedback and learner autonomy",
+          "d": "Clear goals, visible progress and opportunities to retry can help learners monitor performance and take greater responsibility for practice.",
+          "c": "Learners choose a mission level, review feedback and select a follow-up practice task based on their error pattern.",
+          "s": [
+            "krath21",
+            "chan24"
+          ]
+        },
+        {
+          "l": "Potential benefit: collaboration and communication",
+          "d": "Cooperative quests can promote peer interaction, negotiation, explanation and shared problem-solving when tasks require genuine interdependence.",
+          "c": "Each learner receives different information and must explain it to the team before a decision can be made.",
+          "s": [
+            "dindar21",
+            "chan24"
+          ]
+        },
+        {
+          "l": "Risk: overemphasis on extrinsic rewards",
+          "d": "If learners focus mainly on points, badges or prizes, they may complete tasks for rewards rather than value the language learning. Reward systems can also undermine autonomy if experienced as controlling.",
+          "c": "Make progress information more prominent than prizes and gradually reduce external rewards as learners become more self-regulated.",
+          "s": [
+            "sdT",
+            "krath21"
+          ]
+        },
+        {
+          "l": "Risk: anxiety, exclusion and unhealthy competition",
+          "d": "Public rankings, speed pressure and repeated loss can discourage learners, especially those with lower proficiency or language anxiety. Competitive preferences differ.",
+          "c": "Use team-based goals, personal-best progress, private feedback and opt-in competition rather than permanent individual rankings.",
+          "s": [
+            "dindar21",
+            "chan24"
+          ]
+        },
+        {
+          "l": "Risk: shallow learning and distraction",
+          "d": "Fast multiple-choice rounds may reward guessing, recognition or speed rather than deep processing, communicative competence or transfer. Game visuals and rules can overload attention.",
+          "c": "Follow a quiz with explanation, contextual sentence production and a communicative task. Remove decorative mechanics that do not support the outcome.",
+          "s": [
+            "zhang23",
+            "chan24"
+          ]
+        },
+        {
+          "l": "Risk: technical and practical barriers",
+          "d": "Connectivity, device availability, platform limits, accessibility, privacy, preparation time and teacher confidence can affect implementation. Digital tools should not be assumed to work for every class.",
+          "c": "Prepare a paper-based fallback and test the platform, instructions and timing before the lesson.",
+          "s": [
+            "zhang23",
+            "chan24"
+          ]
+        },
+        {
+          "l": "Conditions for success",
+          "d": "Align mechanics with outcomes; provide meaningful challenge and actionable feedback; keep rules fair; include reflection; accommodate learner differences; and evaluate language learning over time.",
+          "c": "Use a short pilot, collect learner feedback and compare task performance before scaling the gamified format across a course.",
+          "s": [
+            "kapp12",
+            "krath21",
+            "chan24"
+          ]
+        }
+      ]
+    },
+    {
+      "l": "7. Research evidence & classroom implementation",
+      "d": "Research on gamification in foreign language learning includes systematic reviews and empirical studies. Reviews report promising patterns in motivation, engagement and some language outcomes, but studies differ in tools, target skills, duration, participants and research design. Treat findings as context-sensitive rather than universal proof.",
+      "c": "The studies below are described with their aims, participants, methods, findings and practical implications. Note whether a result concerns learner perceptions, engagement, immediate test scores or sustained language development.",
+      "s": [
+        "zhang23",
+        "luo23",
+        "chan24",
+        "dindar21",
+        "pham25",
+        "ulker26"
+      ],
+      "k": [
+        {
+          "l": "Systematic review: gamification in EFL/ESL instruction (Zhang & Hasim, 2023)",
+          "d": "Aim: map empirical research on gamification in EFL/ESL instruction, identify the language skills and game elements studied, and synthesise reported benefits and drawbacks. Method: database searches in Web of Science and Scopus using 15 related terms; 40 journal articles met the inclusion criteria. The review covered studies across more than ten countries and different educational levels.",
+          "c": "Findings: reported benefits included improvements in language skills and abilities, positive attitudes and emotional responses, authentic language-learning environments and broader competence. Common elements were feedback, points, quizzes, badges, leaderboards and rewards. Reported drawbacks included technical problems, short-lived positive effects and negative effects of competition.",
+          "s": [
+            "zhang23"
+          ],
+          "k": [
+            {
+              "l": "Research scope and methods",
+              "d": "The review synthesised 40 empirical journal articles identified through Web of Science and Scopus. Included studies used varied quantitative, qualitative, quasi-experimental and mixed-methods approaches; data sources included tests, questionnaires, interviews, observations and learner reflections.",
+              "c": "",
+              "s": [
+                "zhang23"
+              ]
+            },
+            {
+              "l": "Language areas represented",
+              "d": "The reviewed content included vocabulary (27.6%), grammar (20%), speaking (15%), reading (15%), writing (10%), college English (7.5%) and listening (7.5%), alongside smaller categories. Several studies combined multiple language areas.",
+              "c": "",
+              "s": [
+                "zhang23"
+              ]
+            },
+            {
+              "l": "Interpretation and classroom implications",
+              "d": "The evidence suggests gamification is used across skills, but results depend on task design and context. Teachers should plan for technical barriers, monitor whether motivation persists and avoid assuming that competitive mechanics benefit every learner. The review synthesises heterogeneous studies rather than establishing one universal effect size.",
+              "c": "",
+              "s": [
+                "zhang23"
+              ]
+            }
+          ]
+        },
+        {
+          "l": "Systematic review: effectiveness of gamified tools for FLL (Luo, 2023)",
+          "d": "Aim: evaluate how gamified tools have been used in foreign language learning and what outcomes have been reported. Method: systematic review of 21 empirical studies. The review included experimental, quasi-experimental, field-experimental and action-research designs and examined tools, language targets, learner groups and outcomes.",
+          "c": "Findings: studies covered English and several other target languages; vocabulary and sentence learning were the most common targets, followed by grammar, pronunciation and broader language learning. Tools included custom applications and existing platforms such as Duolingo and Kahoot.",
+          "s": [
+            "luo23"
+          ],
+          "k": [
+            {
+              "l": "Study design and coverage",
+              "d": "The review included 21 empirical studies: 12 experiments, six quasi-experiments, two field experiments and one action-research study. The studies varied in target language, age group, educational level, intervention length and technology.",
+              "c": "",
+              "s": [
+                "luo23"
+              ]
+            },
+            {
+              "l": "Main patterns in the evidence",
+              "d": "Vocabulary and sentence learning appeared most frequently, followed by grammar and other language areas. The review reported positive findings in a number of studies, but the small and diverse evidence base limits direct comparison between tools and interventions.",
+              "c": "",
+              "s": [
+                "luo23"
+              ]
+            },
+            {
+              "l": "Practical implications and cautions",
+              "d": "Select tools according to the target skill and design a task around retrieval and meaningful language use. Do not assume that a popular app or positive attitude demonstrates durable language gains; check the quality and duration of the underlying study.",
+              "c": "",
+              "s": [
+                "luo23"
+              ]
+            }
+          ]
+        },
+        {
+          "l": "Systematic review: 30 empirical EFL/ESL studies (Chan & Lo, 2024)",
+          "d": "Aim: synthesise empirical evidence on how gamification is used in EFL/ESL teaching, what outcomes are reported and which game elements are implemented. Method: rapid evidence assessment following PRISMA; 30 peer-reviewed empirical journal studies indexed in Web of Science, covering 2010–2022. Qualitative, quantitative, quasi-experimental and mixed-methods studies were eligible.",
+          "c": "Findings: studies reported positive effects on proficiency, attitudes and emotional engagement, but the review also identified mixed outcomes, learner differences, technical barriers and risks from competition. It recommends aligning dynamics, mechanics and components with pedagogical goals.",
+          "s": [
+            "chan24"
+          ],
+          "k": [
+            {
+              "l": "Research questions and methodology",
+              "d": "The review asked how gamification is used in EFL/ESL pedagogy, what factors affect outcomes and which game elements are used. It searched Web of Science, applied PRISMA reporting and included empirical peer-reviewed studies rather than theoretical papers, theses or conference proceedings.",
+              "c": "",
+              "s": [
+                "chan24"
+              ]
+            },
+            {
+              "l": "Skills, platforms and design elements",
+              "d": "The reviewed studies addressed vocabulary, grammar, speaking, reading, writing, listening and integrated skills. Examples included Kahoot, Edmodo, ClassDojo, Moodle-based activities, mobile applications and teacher-designed environments. Frequently observed elements included quizzes, points, leaderboards, badges, progress bars, role-play, feedback and collaboration.",
+              "c": "",
+              "s": [
+                "chan24"
+              ]
+            },
+            {
+              "l": "Findings and limitations",
+              "d": "The review found recurring reports of motivation, engagement and learning benefits, but it also described short-lived effects, anxiety from competition, technical problems and inconsistent findings. Its conclusions are limited by the search database, publication and inclusion criteria, and the methods of the primary studies.",
+              "c": "",
+              "s": [
+                "chan24"
+              ]
+            },
+            {
+              "l": "Practice example: Kahoot and writing review",
+              "d": "One study summarised in the review used Kahoot in half of 16 online English literature sessions and a traditional format in the other half. Undergraduate learners showed higher engagement in Kahoot-supported review sessions and positive perceptions. This supports Kahoot as a review and participation tool, but does not by itself prove long-term language gains.",
+              "c": "",
+              "s": [
+                "chan24"
+              ]
+            }
+          ]
+        },
+        {
+          "l": "Controlled experiment: cooperation vs competition in vocabulary learning (Dindar et al., 2021)",
+          "d": "Aim: compare gamified cooperation and competition in English vocabulary learning, examining task effort, achievement, motivation and social relatedness. Participants: 75 Chinese university students, randomly assigned to six small experimental groups. Intervention: 14 days using the Baicizhan mobile vocabulary app, with 20 new words per day.",
+          "c": "Methods: competition groups received individual points and a leaderboard with a winner; cooperation groups earned shared group points and badges for collective completion. Researchers used vocabulary pre-/post-tests, task completion data and self-report and behavioural measures of social relatedness. Both conditions improved vocabulary; achievement, task effort and motivation did not differ significantly between conditions, while cooperation produced stronger social relatedness.",
+          "s": [
+            "dindar21"
+          ],
+          "k": [
+            {
+              "l": "Participants and procedure",
+              "d": "Seventy-five university students aged 18–26 were recruited online and randomly assigned to cooperation or competition conditions. Each participant studied 20 English words daily for 14 days using the same mobile app. In competition, individual rankings and a winner were shown; in cooperation, group points and collective badges were used.",
+              "c": "",
+              "s": [
+                "dindar21"
+              ]
+            },
+            {
+              "l": "Measures and analysis",
+              "d": "The study compared task completion rates and time, vocabulary pre-/post-test scores, task interest/enjoyment and social relatedness. Social relatedness was measured through a self-report scale and the frequency of messages in group chats. Statistical comparisons examined differences between the two gamification conditions.",
+              "c": "",
+              "s": [
+                "dindar21"
+              ]
+            },
+            {
+              "l": "Results",
+              "d": "Both conditions showed vocabulary improvement and similar final vocabulary scores, task completion and motivational outcomes. The cooperative groups reported significantly greater social relatedness and exchanged more messages. Competition participants completed daily tasks faster, but that did not translate into significantly better final vocabulary achievement.",
+              "c": "",
+              "s": [
+                "dindar21"
+              ]
+            },
+            {
+              "l": "Classroom implementation",
+              "d": "For vocabulary homework, use a shared class or team target and recognise collective completion if peer connection is important. Individual leaderboards may be appropriate for autonomous practice, but they are not inherently superior. Keep the learning objective, retrieval schedule and word-use task central.",
+              "c": "",
+              "s": [
+                "dindar21"
+              ]
+            },
+            {
+              "l": "Limitations",
+              "d": "The sample was moderate, the intervention lasted 14 days and achievement was measured through vocabulary. Findings cannot automatically be generalised to grammar, writing, speaking, other age groups or longer courses. The study compared two gamified conditions rather than gamification with a non-gamified control.",
+              "c": "",
+              "s": [
+                "dindar21"
+              ]
+            }
+          ]
+        },
+        {
+          "l": "Mixed-methods study: Kahoot! and Quizizz in grammar lessons (Pham et al., 2025)",
+          "d": "Aim: explore EFL university students’ acceptance of Kahoot! and Quizizz for English grammar learning in Vietnam. Participants: 151 university EFL students. Method: mixed-methods design using a questionnaire and semi-structured interviews, interpreted through the Unified Theory of Acceptance and Use of Technology (UTAUT).",
+          "c": "Findings: both tools were positively perceived; Quizizz had slightly higher perceived acceptance. Students reported support for grammar review and collaboration in live assignments. They also noted issues such as handling incorrect answers and distractions from the shared screen.",
+          "s": [
+            "pham25"
+          ],
+          "k": [
+            {
+              "l": "What the study examined",
+              "d": "The research compared student acceptance and perceptions of two quiz platforms in grammar lessons. It focused on technology acceptance rather than establishing a causal effect on long-term grammar acquisition.",
+              "c": "",
+              "s": [
+                "pham25"
+              ]
+            },
+            {
+              "l": "Methods and participants",
+              "d": "A questionnaire and semi-structured interviews were collected from 151 EFL university students in Vietnam. UTAUT provided the framework for analysing acceptance of the two tools.",
+              "c": "",
+              "s": [
+                "pham25"
+              ]
+            },
+            {
+              "l": "Findings and teaching implications",
+              "d": "Students viewed both tools positively and felt they supported grammar review and peer collaboration; Quizizz was slightly more accepted. Teachers should ensure incorrect answers receive explanations and manage screen-based distractions. Positive acceptance should not be confused with demonstrated long-term proficiency gains.",
+              "c": "",
+              "s": [
+                "pham25"
+              ]
+            }
+          ]
+        },
+        {
+          "l": "Systematic review of 2020–2025 studies (Ülker & Yangın Ekşi, 2026)",
+          "d": "Aim: review empirical research on gamification in English language teaching and learning from 2020 to 2025. Method: content analysis of studies published in four peer-reviewed journals. The most common design was mixed-methods quasi-experimental research.",
+          "c": "Findings: vocabulary was the most frequently investigated skill, followed by reading, listening, grammar, pronunciation, pragmatics and collocations. Motivation was the most commonly studied affective variable, followed by engagement, anxiety and flow. Points and scores were most common, followed by immediate feedback, leaderboards, badges, rewards, narratives and avatars.",
+          "s": [
+            "ulker26"
+          ],
+          "k": [
+            {
+              "l": "Scope and method",
+              "d": "The authors analysed empirical studies published between 2020 and 2025 in four peer-reviewed journals, using content analysis to identify research designs, language targets, game elements and psychological variables.",
+              "c": "",
+              "s": [
+                "ulker26"
+              ]
+            },
+            {
+              "l": "Main patterns",
+              "d": "Vocabulary dominated the language targets. Motivation was the most frequently examined affective factor. Points and scores were common, while immediate feedback, leaderboards, badges, rewards, narratives and avatars were also reported.",
+              "c": "",
+              "s": [
+                "ulker26"
+              ]
+            },
+            {
+              "l": "Implications and caution",
+              "d": "The review reports overall positive linguistic and affective outcomes, but its scope is limited to four journals and the selected publication period. Read its conclusions alongside broader reviews and individual intervention studies rather than treating it as exhaustive coverage of all gamification research.",
+              "c": "",
+              "s": [
+                "ulker26"
+              ]
+            }
+          ]
+        },
+        {
+          "l": "Cross-study synthesis: what teachers can reasonably conclude",
+          "d": "Across reviews and classroom studies, the strongest recurring pattern concerns learner motivation, engagement and participation. Evidence for language gains is promising but varies by skill, intervention, assessment and duration. Cooperation can improve social connection even when it does not outperform competition on test results.",
+          "c": "Practical conclusion: gamification is a design approach, not a guaranteed method. Pilot it, assess language outcomes separately from enjoyment and participation, and use delayed or unaided tasks to check transfer.",
+          "s": [
+            "zhang23",
+            "luo23",
+            "chan24",
+            "dindar21",
+            "pham25",
+            "ulker26"
+          ],
+          "k": [
+            {
+              "l": "What is reasonably supported",
+              "d": "Gamified formats can increase engagement and encourage practice in some contexts; vocabulary is a common target; feedback, points, quizzes and progress markers are frequently used. Several studies report positive learner perceptions and selected learning outcomes.",
+              "c": "",
+              "s": [
+                "zhang23",
+                "luo23",
+                "chan24"
+              ]
+            },
+            {
+              "l": "What is not established universally",
+              "d": "There is no single best mechanic, platform or format for all learners. Positive attitudes do not prove durable proficiency gains; short interventions do not establish long-term effects; findings from vocabulary cannot automatically be transferred to speaking or writing.",
+              "c": "",
+              "s": [
+                "zhang23",
+                "luo23",
+                "chan24"
+              ]
+            },
+            {
+              "l": "How to evaluate a classroom pilot",
+              "d": "Collect at least one language-performance measure, one process measure and learner feedback. Examples: a pre-/post- or delayed vocabulary test; an observation checklist for target-language interaction; and a short learner reflection on challenge, fairness and motivation.",
+              "c": "",
+              "s": [
+                "chan24",
+                "dindar21",
+                "pham25"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+};
+
+/* ---------- Prepare tree ---------- */
+const all = [], byId = {};
+(function prep(n, parent, depth, bi){
+  n.id = "n" + all.length; n.parent = parent; n.depth = depth; n.k = n.k || [];
+  n.bi = depth === 0 ? -1 : bi; n.side = n.bi < 0 ? 0 : (n.bi < 3 ? 1 : -1);
+  n.expanded = depth === 0;
+  all.push(n); byId[n.id] = n;
+  n.k.forEach((c, i) => prep(c, n, depth + 1, depth === 0 ? i : bi));
+})(DATA, null, 0, -1);
+const ROOT = all[0];
+ROOT.sub = "Concepts · mechanics · language skills · research · classroom design";
+
+const $ = s => document.querySelector(s);
+const app = $("#app"), stage = $("#stage"), world = $("#world"), svg = $("#links"), panel = $("#panel");
+const NS = "http://www.w3.org/2000/svg";
+const colorOf = n => n.depth ? COLORS[n.bi] : "#1D2230";
+
+/* ---------- Progress ---------- */
+let explored = new Set();
+try { const raw = localStorage.getItem("gamification-foreign-language-teaching-map-explored"); if (raw) JSON.parse(raw).forEach(id => byId[id] && explored.add(id)); } catch(e){}
+function saveProgress(){ try { localStorage.setItem("gamification-foreign-language-teaching-map-explored", JSON.stringify([...explored])); } catch(e){} }
+function updateProgress(){
+  $("#pCount").textContent = explored.size; $("#pTotal").textContent = all.length;
+  $("#pBar").style.width = (explored.size / all.length * 100) + "%";
+  all.forEach(n => { S[n.id].el.classList.toggle("explored", explored.has(n.id)); if (O[n.id]) O[n.id].classList.toggle("explored", explored.has(n.id)); });
+}
+
+/* ---------- Build nodes ---------- */
+const S = {};
+all.forEach(n => {
+  const el = document.createElement("button");
+  el.type = "button"; el.dataset.id = n.id;
+  let cls = "node ";
+  if (n.depth === 0) cls += "node-root";
+  else if (n.depth === 1) cls += "node-branch";
+  else cls += "node-leaf d" + n.depth;
+  if (n.depth) cls += n.side > 0 ? " side-r" : " side-l";
+  if (n.k.length && n.depth) cls += " has-kids";
+  el.className = cls;
+  if (n.depth) el.style.setProperty("--c", colorOf(n));
+  const tog = (n.k.length && n.depth) ? '<span class="tog" aria-hidden="true">+</span>' : "";
+  if (n.depth === 0) el.innerHTML = '<span class="r-title"></span><span class="r-sub"></span>';
+  else if (n.depth === 1) el.innerHTML = '<span class="num">0' + (n.bi + 1) + '</span><span class="lbl"></span><span class="dot"></span>' + tog;
+  else el.innerHTML = '<span class="lbl"></span><span class="dot"></span>' + tog;
+  if (n.depth === 0) { el.querySelector(".r-title").textContent = n.l; el.querySelector(".r-sub").textContent = n.sub; }
+  else el.querySelector(".lbl").textContent = n.l;
+  el.style.display = "none";
+  world.appendChild(el);
+  let path = null;
+  if (n.parent) {
+    path = document.createElementNS(NS, "path");
+    path.setAttribute("stroke", colorOf(n));
+    path.setAttribute("stroke-width", n.depth === 1 ? 2.4 : 1.6);
+    path.style.display = "none";
+    svg.appendChild(path);
+  }
+  S[n.id] = { el, path, w:0, h:0, x:0, y:0, o:0, fx:0, fy:0, fo:0, tx:0, ty:0, to:0, vis:false, shown:false };
+});
+
+function isVis(n){ let p = n.parent; while (p) { if (!p.expanded) return false; p = p.parent; } return true; }
+function setTogs(){ all.forEach(n => { const t = S[n.id].el.querySelector(".tog"); if (t) t.textContent = n.expanded ? "−" : "+"; S[n.id].el.setAttribute("aria-expanded", n.k.length && n.depth ? String(n.expanded) : ""); if (!(n.k.length && n.depth)) S[n.id].el.removeAttribute("aria-expanded"); }); }
+
+/* ---------- Layout ---------- */
+const GAP = 10, BGAP = 22, COLGAP = 56, ROOTGAP = 72, DUR = 380;
+function measure(){
+  all.forEach(n => { const st = S[n.id]; st.vis = isVis(n); if (st.vis) { if (st.el.style.display === "none") st.el.style.display = ""; st.w = st.el.offsetWidth; st.h = st.el.offsetHeight; } });
+}
+function layout(){
+  const R = S[ROOT.id]; R.tx = 0; R.ty = 0; R.to = 1;
+  const subH = {};
+  const sub = n => { const st = S[n.id]; let h = st.h;
+    if (n.expanded && n.k.length) { const s = n.k.reduce((a, c) => a + sub(c), 0) + GAP * (n.k.length - 1); h = Math.max(h, s); }
+    else n.k.forEach(c => sub(c));
+    subH[n.id] = h; return h; };
+  [1, -1].forEach(side => {
+    const br = ROOT.k.filter(b => b.side === side);
+    const colW = {};
+    all.forEach(n => { if (n.depth > 0 && n.side === side && S[n.id].vis) colW[n.depth] = Math.max(colW[n.depth] || 0, S[n.id].w); });
+    const colX = { 1: R.w / 2 + ROOTGAP };
+    for (let d = 2; d <= 5; d++) colX[d] = colX[d - 1] + (colW[d - 1] || 0) + COLGAP;
+    br.forEach(b => sub(b));
+    const total = br.reduce((a, b) => a + subH[b.id], 0) + BGAP * (br.length - 1);
+    let top = -total / 2;
+    const place = (n, t) => {
+      const st = S[n.id]; const h = subH[n.id];
+      st.ty = t + h / 2; st.tx = side * (colX[n.depth] + st.w / 2); st.to = 1;
+      if (n.expanded && n.k.length) {
+        const kt = n.k.reduce((a, c) => a + subH[c.id], 0) + GAP * (n.k.length - 1);
+        let y = st.ty - kt / 2;
+        n.k.forEach(c => { place(c, y); y += subH[c.id] + GAP; });
+      }
+    };
+    br.forEach(b => { place(b, top); top += subH[b.id] + BGAP; });
+  });
+  all.forEach(n => { const st = S[n.id]; if (!st.vis) { const p = S[n.parent.id]; st.tx = p.tx; st.ty = p.ty; st.to = 0; } });
+}
+
+let raf = 0;
+function relayout(anim = true){
+  measure(); layout(); setTogs();
+  all.forEach(n => {
+    const st = S[n.id];
+    if (st.vis && !st.shown && n.parent) { const p = S[n.parent.id]; st.x = p.x; st.y = p.y; st.o = 0; }
+    if (st.vis) st.shown = true;
+    st.fx = st.x; st.fy = st.y; st.fo = st.o;
+    st.el.style.pointerEvents = st.vis ? "" : "none";
+    st.el.tabIndex = st.vis ? 0 : -1;
+  });
+  cancelAnimationFrame(raf);
+  if (!anim) { all.forEach(n => { const st = S[n.id]; st.x = st.tx; st.y = st.ty; st.o = st.to; }); draw(); finish(); return; }
+  const t0 = performance.now();
+  const step = now => {
+    const k = Math.min(1, (now - t0) / DUR), e = 1 - Math.pow(1 - k, 3);
+    all.forEach(n => { const st = S[n.id]; st.x = st.fx + (st.tx - st.fx) * e; st.y = st.fy + (st.ty - st.fy) * e; st.o = st.fo + (st.to - st.fo) * e; });
+    draw();
+    if (k < 1) raf = requestAnimationFrame(step); else finish();
+  };
+  raf = requestAnimationFrame(step);
+}
+function finish(){
+  all.forEach(n => { const st = S[n.id]; if (!st.vis) { st.shown = false; st.o = 0; st.el.style.display = "none"; if (st.path) st.path.style.display = "none"; } });
+}
+function draw(){
+  all.forEach(n => {
+    const st = S[n.id];
+    if (!st.shown) return;
+    st.el.style.transform = "translate(" + (st.x - st.w / 2) + "px," + (st.y - st.h / 2) + "px)";
+    st.el.style.opacity = st.o;
+    if (st.path) {
+      const p = S[n.parent.id], sd = n.side;
+      const x1 = p.x + sd * p.w / 2, y1 = p.y, x2 = st.x - sd * st.w / 2, y2 = st.y, dx = (x2 - x1) / 2;
+      st.path.setAttribute("d", "M" + x1 + "," + y1 + " C" + (x1 + dx) + "," + y1 + " " + (x2 - dx) + "," + y2 + " " + x2 + "," + y2);
+      st.path.style.display = "";
+      st.path.style.opacity = st.o * (n.depth === 1 ? 0.85 : 0.55);
+    }
+  });
+}
+
+/* ---------- View (pan & zoom) ---------- */
+let view = { s:1, tx:0, ty:0 };
+function applyView(anim){ world.classList.toggle("anim", !!anim); world.style.transform = "translate(" + view.tx + "px," + view.ty + "px) scale(" + view.s + ")"; }
+function wide(){ return app.clientWidth >= 760; }
+function availW(){ const W = stage.clientWidth; return (panelOpen && wide()) ? Math.max(260, W - (panel.offsetWidth + 28)) : W; }
+function fitTo(nodes, maxS = 1.05, minS = 0.3, anim = true){
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  nodes.forEach(n => { const st = S[n.id]; if (!st.vis) return; x0 = Math.min(x0, st.tx - st.w / 2 - 12); x1 = Math.max(x1, st.tx + st.w / 2 + 12); y0 = Math.min(y0, st.ty - st.h / 2); y1 = Math.max(y1, st.ty + st.h / 2); });
+  if (!isFinite(x0)) return;
+  const W = availW(), H = stage.clientHeight, pad = 36;
+  let s = Math.min((W - 2 * pad) / (x1 - x0), (H - 2 * pad - 30) / (y1 - y0), maxS);
+  s = Math.max(s, minS);
+  view = { s, tx: W / 2 - (x0 + x1) / 2 * s, ty: H / 2 + 12 - (y0 + y1) / 2 * s };
+  applyView(anim);
+}
+function fitAll(anim = true){ fitTo(all, 1, 0.22, anim); }
+function visibleSubtree(n){ const out = [n]; const walk = m => m.k.forEach(c => { if (S[c.id].vis) { out.push(c); walk(c); } }); walk(n); return out; }
+function ensureVisible(n){
+  const st = S[n.id], W = availW(), H = stage.clientHeight, m = 30;
+  const left = (st.tx - st.w / 2) * view.s + view.tx, right = (st.tx + st.w / 2) * view.s + view.tx;
+  const top = (st.ty - st.h / 2) * view.s + view.ty, bottom = (st.ty + st.h / 2) * view.s + view.ty;
+  if (left < m || right > W - m || top < m || bottom > H - m) {
+    view.tx = W / 2 - st.tx * view.s; view.ty = H / 2 - st.ty * view.s; applyView(true);
+  }
+}
+function zoomAt(f, cx, cy, anim){
+  const s2 = Math.min(2.2, Math.max(0.22, view.s * f)), k = s2 / view.s;
+  view = { s: s2, tx: cx - (cx - view.tx) * k, ty: cy - (cy - view.ty) * k }; applyView(anim);
+}
+$("#zIn").onclick = () => zoomAt(1.25, availW() / 2, stage.clientHeight / 2, true);
+$("#zOut").onclick = () => zoomAt(0.8, availW() / 2, stage.clientHeight / 2, true);
+$("#zFit").onclick = () => fitAll(true);
+stage.addEventListener("wheel", e => {
+  if (!(e.ctrlKey || e.metaKey)) return;
+  e.preventDefault();
+  const r = stage.getBoundingClientRect();
+  zoomAt(Math.exp(-e.deltaY * 0.0045), e.clientX - r.left, e.clientY - r.top, false);
+}, { passive:false });
+
+let drag = null;
+stage.addEventListener("pointerdown", e => {
+  if (e.target.closest(".node,.zoom,.hint")) return;
+  drag = { x:e.clientX, y:e.clientY, tx:view.tx, ty:view.ty, moved:false };
+  stage.setPointerCapture(e.pointerId); stage.classList.add("dragging");
+});
+stage.addEventListener("pointermove", e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
+  view.tx = drag.tx + dx; view.ty = drag.ty + dy; applyView(false);
+});
+const endDrag = () => { if (!drag) return; if (!drag.moved) closePanel(); drag = null; stage.classList.remove("dragging"); };
+stage.addEventListener("pointerup", endDrag);
+stage.addEventListener("pointercancel", () => { drag = null; stage.classList.remove("dragging"); });
+
+/* ---------- Map interaction ---------- */
+world.addEventListener("click", e => {
+  const el = e.target.closest(".node"); if (!el) return;
+  const n = byId[el.dataset.id];
+  if (e.target.closest(".tog")) { toggle(n); return; }
+  if (n.k.length && n.depth) {
+    if (!n.expanded) { n.expanded = true; openPanel(n); relayout(); fitTo(visibleSubtree(n), 1.05, 0.55); return; }
+    if (current === n && panelOpen) { n.expanded = false; relayout(); return; }
+  }
+  openPanel(n); ensureVisible(n);
+});
+function toggle(n){
+  n.expanded = !n.expanded; relayout();
+  if (n.expanded) fitTo(visibleSubtree(n), 1.05, 0.55);
+}
+
+/* ---------- Outline ---------- */
+const O = {}, OD = {};
+function buildOutline(){
+  const wrap = $("#oWrap");
+  const r = document.createElement("button"); r.type = "button"; r.className = "o-root";
+  r.innerHTML = "<b></b><span></span>"; r.querySelector("b").textContent = ROOT.l; r.querySelector("span").textContent = ROOT.sub + " · overview";
+  r.onclick = () => openPanel(ROOT); wrap.appendChild(r);
+  const rowFor = (n) => {
+    const b = document.createElement(n.k.length ? "div" : "button");
+    if (!n.k.length) b.type = "button";
+    b.className = "o-row"; b.style.setProperty("--c", colorOf(n));
+    if (n.depth === 1) { const num = document.createElement("span"); num.className = "num"; num.textContent = "0" + (n.bi + 1); b.appendChild(num); }
+    const t = document.createElement("span"); t.textContent = n.l; b.appendChild(t);
+    const dot = document.createElement("span"); dot.className = "dot"; b.appendChild(dot);
+    if (n.k.length) { const p = document.createElement("span"); p.className = "plus"; b.appendChild(p); }
+    O[n.id] = b; return b;
+  };
+  const build = (n, container) => {
+    if (n.k.length) {
+      const d = document.createElement("details"); d.className = "o-item" + (n.depth === 1 ? " o-branch" : "");
+      d.style.setProperty("--c", colorOf(n));
+      const s = document.createElement("summary"); s.appendChild(rowFor(n)); d.appendChild(s);
+      s.addEventListener("click", () => openPanel(n));
+      const box = document.createElement("div"); box.className = "o-children"; d.appendChild(box);
+      n.k.forEach(c => build(c, box));
+      container.appendChild(d); OD[n.id] = d;
+    } else {
+      const b = rowFor(n); b.onclick = () => openPanel(n); container.appendChild(b);
+    }
+  };
+  ROOT.k.forEach(b => build(b, wrap));
+}
+
+/* ---------- Panel ---------- */
+let current = null, panelOpen = false;
+function crumb(n){ const a = []; let p = n.parent; while (p && p.depth > 0) { a.unshift(p.l); p = p.parent; } return a.join(" / "); }
+function esc(s){ const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
+function openPanel(n){
+  current = n; panelOpen = true;
+  explored.add(n.id); saveProgress();
+  document.querySelectorAll(".node.selected,.o-row.active").forEach(e => e.classList.remove("selected","active"));
+  S[n.id].el.classList.add("selected"); if (O[n.id]) O[n.id].classList.add("active");
+  panel.style.setProperty("--c", colorOf(n));
+  $("#pChip").textContent = n.depth === 0 ? "Overview" : (n.depth === 1 ? "Section " + (n.bi + 1) : ROOT.k[n.bi].l);
+  $("#pCrumb").textContent = n.depth > 1 ? crumb(n) : "";
+  $("#pCrumb").style.display = n.depth > 1 ? "" : "none";
+  $("#pTitle").textContent = n.l;
+  $("#pSub").textContent = n.sub || ""; $("#pSub").style.display = n.sub ? "" : "none";
+  let h = '<div class="sec"><h3>What it means</h3><p>' + esc(n.d) + '</p></div>';
+  if (n.c) h += '<div class="sec"><h3>In the language classroom</h3><div class="box"><p>' + esc(n.c) + '</p></div></div>';
+  if (n.q) h += '<div class="sec"><h3>Reflect</h3><div class="reflect"><p>' + esc(n.q) + '</p></div></div>';
+  if (n.k.length) h += '<div class="sec"><h3>' + (n.depth === 0 ? "Sections" : "Subtopics") + '</h3><div class="chips">' + n.k.map(c => '<button type="button" data-go="' + c.id + '" class="' + (explored.has(c.id) ? "seen" : "") + '">' + esc(c.l) + '</button>').join("") + '</div></div>';
+  if (n.s && n.s.length) h += '<div class="sec"><h3>Key sources</h3><ul class="srcs">' + n.s.map(k => '<li>' + REFS[k].s + '</li>').join("") + '</ul></div>';
+  $("#pBody").innerHTML = h;
+  $("#pScroll").scrollTop = 0;
+  const i = all.indexOf(n);
+  $("#pPos").textContent = (i + 1) + " / " + all.length;
+  $("#pPrev").disabled = i === 0; $("#pNext").disabled = i === all.length - 1;
+  panel.classList.add("open"); panel.setAttribute("aria-hidden", "false"); app.classList.add("panel-open");
+  updateProgress();
+}
+function closePanel(){
+  if (!panelOpen) return;
+  panelOpen = false; panel.classList.remove("open"); panel.setAttribute("aria-hidden", "true"); app.classList.remove("panel-open");
+  document.querySelectorAll(".node.selected,.o-row.active").forEach(e => e.classList.remove("selected","active"));
+}
+function go(n){
+  if (app.classList.contains("v-outline")) {
+    let p = n.parent; while (p && p.depth > 0) { if (OD[p.id]) OD[p.id].open = true; p = p.parent; }
+    openPanel(n);
+    if (O[n.id]) O[n.id].scrollIntoView({ block:"nearest", behavior:"smooth" });
+  } else {
+    let changed = false, p = n.parent;
+    while (p) { if (!p.expanded) { p.expanded = true; changed = true; } p = p.parent; }
+    openPanel(n);
+    if (changed) relayout();
+    ensureVisible(n);
+  }
+}
+$("#pBody").addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b) go(byId[b.dataset.go]); });
+$("#pPrev").onclick = () => { const i = all.indexOf(current); if (i > 0) go(all[i - 1]); };
+$("#pNext").onclick = () => { const i = all.indexOf(current); if (i < all.length - 1) go(all[i + 1]); };
+$("#pClose").onclick = closePanel;
+
+/* ---------- Toolbar ---------- */
+function setView(v){
+  const outline = v === "outline";
+  app.classList.toggle("v-outline", outline);
+  $("#vMap").setAttribute("aria-pressed", String(!outline));
+  $("#vOutline").setAttribute("aria-pressed", String(outline));
+  if (!outline) requestAnimationFrame(() => { relayout(false); fitAll(false); if (current && panelOpen) ensureVisible(current); });
+}
+$("#vMap").onclick = () => setView("map");
+$("#vOutline").onclick = () => setView("outline");
+$("#expandAll").onclick = () => {
+  all.forEach(n => { if (n.k.length) n.expanded = true; });
+  Object.values(OD).forEach(d => d.open = true);
+  if (!app.classList.contains("v-outline")) { relayout(); fitAll(); }
+};
+$("#collapseAll").onclick = () => {
+  all.forEach(n => { if (n.depth) n.expanded = false; });
+  Object.values(OD).forEach(d => d.open = false);
+  if (!app.classList.contains("v-outline")) { relayout(); fitAll(); }
+};
+$("#resetBtn").onclick = () => { explored = new Set(); saveProgress(); updateProgress(); if (current && panelOpen) openPanel(current); };
+$("#hintX").onclick = () => { $("#hint").style.display = "none"; };
+
+const refsModal = $("#refsModal");
+$("#refsList").innerHTML = Object.values(REFS).map(r => "<li>" + r.f + "</li>").join("");
+$("#refsBtn").onclick = () => { refsModal.classList.add("open"); $("#refsClose").focus(); };
+$("#refsClose").onclick = () => refsModal.classList.remove("open");
+refsModal.addEventListener("click", e => { if (e.target === refsModal) refsModal.classList.remove("open"); });
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") { if (refsModal.classList.contains("open")) refsModal.classList.remove("open"); else closePanel(); }
+});
+
+let rT = 0;
+window.addEventListener("resize", () => { clearTimeout(rT); rT = setTimeout(() => { if (!app.classList.contains("v-outline")) fitAll(false); }, 150); });
+
+/* ---------- Init ---------- */
+buildOutline();
+updateProgress();
+relayout(false);
+fitAll(false);
+if (window.innerWidth < 640) setView("outline");
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { relayout(false); fitAll(false); });
+})();
+</script>
+</body>
+</html>
